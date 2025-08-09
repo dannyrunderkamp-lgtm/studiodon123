@@ -1,0 +1,124 @@
+import React, { useState } from 'react';
+
+// Main App component
+const App = () => {
+    // State to hold the user's text prompt for image generation
+    const [prompt, setPrompt] = useState('');
+    // State for the generated image URL (base64 data)
+    const [imageUrl, setImageUrl] = useState(null);
+    // State to manage the loading status while the image is being generated
+    const [isLoading, setIsLoading] = useState(false);
+    // State for error messages
+    const [error, setError] = useState(null);
+
+    // Function to handle the image generation process
+    const generateImage = async () => {
+        // Clear previous results and set loading state
+        setImageUrl(null);
+        setError(null);
+        setIsLoading(true);
+
+        try {
+            // Set up the payload for the API call
+            // We use imagen-3.0-generate-002 for image generation
+            const payload = { 
+                instances: [{ prompt: prompt }], 
+                parameters: { "sampleCount": 1 } 
+            };
+            const apiKey = ""; // API key is automatically provided by the Canvas environment
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${apiKey}`;
+
+            // Make the fetch call to the Gemini API
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            // Check if the response was successful
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(`API error: ${errorData.error.message}`);
+            }
+
+            // Parse the JSON response
+            const result = await response.json();
+
+            // Extract the base64-encoded image data from the response
+            const base64Data = result?.predictions?.[0]?.bytesBase64Encoded;
+
+            if (base64Data) {
+                // Create a data URL to display the image
+                const url = `data:image/png;base64,${base64Data}`;
+                setImageUrl(url);
+            } else {
+                throw new Error('Geen afbeelding gevonden in de respons van de AI.');
+            }
+        } catch (e) {
+            console.error('Fout bij het genereren van de afbeelding:', e);
+            setError(`Er is een fout opgetreden: ${e.message}`);
+        } finally {
+            // End the loading state
+            setIsLoading(false);
+        }
+    };
+
+    return (
+        <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
+            <div className="w-full max-w-2xl bg-white rounded-2xl shadow-xl p-8 space-y-6">
+                <h1 className="text-4xl font-extrabold text-gray-900 text-center">
+                    Studio Don 123
+                </h1>
+                <p className="text-center text-gray-600">
+                    Voer een omschrijving in en de AI genereert een unieke afbeelding voor je.
+                </p>
+
+                {/* Input form */}
+                <div className="flex flex-col md:flex-row gap-4">
+                    <input
+                        type="text"
+                        value={prompt}
+                        onChange={(e) => setPrompt(e.target.value)}
+                        placeholder="Omschrijf de afbeelding die je wilt maken, bijv. 'een schattige hond met een zonnebril die op een strand zit'"
+                        className="flex-grow p-4 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors"
+                        disabled={isLoading}
+                    />
+                    <button
+                        onClick={generateImage}
+                        disabled={isLoading || !prompt.trim()}
+                        className={`
+                            px-6 py-4 rounded-xl font-semibold text-white transition-all duration-300
+                            ${isLoading || !prompt.trim() ? 'bg-gray-400 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-700 active:scale-95'}
+                        `}
+                    >
+                        {isLoading ? 'Genereren...' : 'Maak Afbeelding'}
+                    </button>
+                </div>
+
+                {/* Display area for image or status */}
+                <div className="min-h-[300px] flex items-center justify-center bg-gray-50 border border-dashed border-gray-300 rounded-xl p-4">
+                    {isLoading && (
+                        <div className="flex flex-col items-center">
+                            <div className="w-12 h-12 border-4 border-t-4 border-gray-200 border-t-indigo-500 rounded-full animate-spin"></div>
+                            <p className="mt-3 text-gray-500">Afbeelding wordt gegenereerd...</p>
+                        </div>
+                    )}
+                    {error && (
+                        <div className="text-red-500 text-center p-4 rounded-lg bg-red-50">
+                            {error}
+                        </div>
+                    )}
+                    {imageUrl && (
+                        <img 
+                            src={imageUrl} 
+                            alt="Gegenereerd door AI" 
+                            className="max-w-full max-h-[500px] rounded-lg shadow-md"
+                        />
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+};
+
+export default App;
